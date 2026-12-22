@@ -294,6 +294,9 @@ def _cut_cost(a, b, glued):
     return c
 
 
+MAX_SEARCH_WORDS = 14
+
+
 def cap_chunks(text, n=14):
     """대사 → 한 줄 자막 조각(조각마다 n자 안 · 화면에 차례로 뜸). 문장마다 따로 · 이어지는 말·꾸밈말+이름·「~어 주세요」 는 안 가름 ·
     쉼표·조사 뒤에서 먼저 끊고 조각 길이를 고르게. 한 낱말이 n 보다 길면 그 낱말만 한 조각."""
@@ -302,7 +305,15 @@ def cap_chunks(text, n=14):
     for sent in re.split(r'(?<=[.!?])\s+', re.sub(r'\s+', ' ', str(text or '')).strip()):
         if not sent: continue
         if len(sent) <= n: out.append(sent); continue
-        w = sent.split(' '); g = _glue(sent); pos, cost = 0, []
+        w = sent.split(' ')
+        if len(w) > MAX_SEARCH_WORDS:   # 낱말이 많으면 모든 경우를 견주지 않고 앞에서부터 채움(계산량 폭발 막기)
+            cur = ''
+            for x in w:
+                if cur and len(cur) + 1 + len(x) > n: out.append(cur); cur = x
+                else: cur = (cur + ' ' + x) if cur else x
+            if cur: out.append(cur)
+            continue
+        g = _glue(sent); pos, cost = 0, []
         for i in range(len(w) - 1):
             pos += len(w[i]); cost.append(_cut_cost(w[i], w[i + 1], g[pos] == _G)); pos += 1
         best, m0 = None, None
